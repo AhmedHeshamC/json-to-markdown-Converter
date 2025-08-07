@@ -1,6 +1,8 @@
 package watch
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -31,11 +33,18 @@ func TestWatchManagerImpl_New(t *testing.T) {
 }
 
 func TestWatchManagerImpl_StartWatching_ValidConfig(t *testing.T) {
+	// Create temporary directory and test file
+	tmpDir := t.TempDir()
+	testFile := filepath.Join(tmpDir, "test.json")
+	if err := os.WriteFile(testFile, []byte(`{"test": "data"}`), 0644); err != nil {
+		t.Fatalf("Failed to create test file: %v", err)
+	}
+	
 	manager := NewWatchManager()
 	
 	config := WatchConfig{
-		Paths:         []string{"test.json"},
-		OutputDir:     "./output",
+		Paths:         []string{testFile},
+		OutputDir:     filepath.Join(tmpDir, "output"),
 		Recursive:     false,
 		DebounceDelay: 500 * time.Millisecond,
 		MaxConcurrent: 4,
@@ -76,10 +85,17 @@ func TestWatchManagerImpl_StartWatching_InvalidConfig(t *testing.T) {
 }
 
 func TestWatchManagerImpl_StopWatching(t *testing.T) {
+	// Create temporary directory and test file
+	tmpDir := t.TempDir()
+	testFile := filepath.Join(tmpDir, "test.json")
+	if err := os.WriteFile(testFile, []byte(`{"test": "data"}`), 0644); err != nil {
+		t.Fatalf("Failed to create test file: %v", err)
+	}
+	
 	manager := NewWatchManager()
 	
 	config := WatchConfig{
-		Paths:         []string{"test.json"},
+		Paths:         []string{testFile},
 		DebounceDelay: 500 * time.Millisecond,
 		MaxConcurrent: 4,
 	}
