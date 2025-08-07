@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"syscall"
 	"testing"
 	"time"
@@ -158,11 +159,16 @@ func TestSignalHandling_SIGTERM(t *testing.T) {
 }
 
 func TestWatchManager_GracefulShutdown(t *testing.T) {
+	tmpDir := t.TempDir()
+	testFile := filepath.Join(tmpDir, "test.json")
+	if err := os.WriteFile(testFile, []byte(`{}`), 0644); err != nil {
+		t.Fatalf("Failed to create test file: %v", err)
+	}
 	// Test the watch manager's graceful shutdown functionality
 	manager := NewWatchManager()
 	
 	config := WatchConfig{
-		Paths:         []string{"test.json"},
+		Paths:         []string{testFile},
 		DebounceDelay: 100 * time.Millisecond,
 		MaxConcurrent: 2,
 	}
@@ -207,10 +213,19 @@ func TestWatchManager_GracefulShutdown(t *testing.T) {
 }
 
 func TestWatchManager_ShutdownStatistics(t *testing.T) {
+	tmpDir := t.TempDir()
+	testFile1 := filepath.Join(tmpDir, "test1.json")
+	testFile2 := filepath.Join(tmpDir, "test2.json")
+	if err := os.WriteFile(testFile1, []byte(`{}`), 0644); err != nil {
+		t.Fatalf("Failed to create test file: %v", err)
+	}
+	if err := os.WriteFile(testFile2, []byte(`{}`), 0644); err != nil {
+		t.Fatalf("Failed to create test file: %v", err)
+	}
 	manager := NewWatchManager()
 	
 	config := WatchConfig{
-		Paths:         []string{"test1.json", "test2.json"},
+		Paths:         []string{testFile1, testFile2},
 		DebounceDelay: 100 * time.Millisecond,
 		MaxConcurrent: 2,
 	}
@@ -232,7 +247,7 @@ func TestWatchManager_ShutdownStatistics(t *testing.T) {
 		t.Errorf("Expected 2 watched paths, got %d", len(stats.WatchedPaths))
 	}
 	
-	expectedPaths := []string{"test1.json", "test2.json"}
+	expectedPaths := []string{testFile1, testFile2}
 	for i, path := range stats.WatchedPaths {
 		if path != expectedPaths[i] {
 			t.Errorf("Expected path %s, got %s", expectedPaths[i], path)

@@ -616,8 +616,8 @@ func TestResourceExhaustionScenarios(t *testing.T) {
 	}
 
 	// Check that memory usage is reasonable (not excessive)
-	memoryGrowth := memAfter.Alloc - memBefore.Alloc
-	maxAllowedGrowth := uint64(50 * 1024 * 1024) // 50MB growth limit
+	memoryGrowth := int64(memAfter.Alloc) - int64(memBefore.Alloc)
+	maxAllowedGrowth := int64(50 * 1024 * 1024) // 50MB growth limit
 	
 	if memoryGrowth > maxAllowedGrowth {
 		t.Errorf("Excessive memory growth: %d KB (limit: %d KB)", 
