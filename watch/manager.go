@@ -7,8 +7,9 @@ import (
 
 // WatchManagerImpl implements the WatchManager interface
 type WatchManagerImpl struct {
-	status WatchStatus
-	config WatchConfig
+	status        WatchStatus
+	config        WatchConfig
+	signalHandler *SignalHandler
 }
 
 // NewWatchManager creates a new WatchManager instance
@@ -105,4 +106,58 @@ func (w *WatchManagerImpl) RemovePath(path string) error {
 // GetStatus returns the current status of the watch manager
 func (w *WatchManagerImpl) GetStatus() WatchStatus {
 	return w.status
+}
+
+// SetupGracefulShutdown initializes signal handling for graceful shutdown
+func (w *WatchManagerImpl) SetupGracefulShutdown() *SignalHandler {
+	w.signalHandler = NewSignalHandler()
+	
+	// Register shutdown callback to stop watching
+	w.signalHandler.RegisterShutdownCallback(func() error {
+		return w.StopWatching()
+	})
+	
+	// Set initial statistics
+	stats := ShutdownStatistics{
+		StartTime:    w.status.StartTime,
+		WatchedPaths: make([]string, len(w.status.WatchedPaths)),
+	}
+	copy(stats.WatchedPaths, w.status.WatchedPaths)
+	w.signalHandler.SetStatistics(stats)
+	
+	return w.signalHandler
+}
+
+// WaitForShutdown blocks until graceful shutdown is complete
+func (w *WatchManagerImpl) WaitForShutdown() {
+	if w.signalHandler != nil {
+		w.signalHandler.WaitForShutdown()
+		w.signalHandler.DisplayShutdownSummary()
+	}
+}
+
+// GetShutdownStatistics returns current statistics for shutdown summary
+func (w *WatchManagerImpl) GetShutdownStatistics() ShutdownStatistics {
+	stats := ShutdownStatistics{
+		ProcessedFiles: w.status.ProcessedFiles,
+		ErrorCount:     w.status.ErrorCount,
+		StartTime:      w.status.StartTime,
+		WatchedPaths:   make([]string, len(w.status.WatchedPaths)),
+	}
+	copy(stats.WatchedPaths, w.status.WatchedPaths)
+	
+	if w.signalHandler != nil {
+		// Get the latest statistics from signal handler (includes shutdown time)
+		handlerStats := w.signalHandler.GetStatistics()
+		
+		// Merge current stats with handler stats
+		stats.ShutdownTime = handlerStats.ShutdownTime
+		stats.TotalRuntime = handlerStats.TotalRuntime
+		
+		// Update the signal handler with merged statistics
+		w.signalHandler.SetStatistics(stats)
+		return stats
+	}
+	
+	return stats
 }

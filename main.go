@@ -353,15 +353,21 @@ func initializeWatchMode(flags WatchFlags) error {
 		fmt.Printf("Press Ctrl+C to stop watching...\n\n")
 	}
 
+	// Setup graceful shutdown handling
+	signalHandler := manager.SetupGracefulShutdown()
+	
+	// Start signal handling in a goroutine
+	go signalHandler.Start()
+	
 	// Start watching
 	err = manager.StartWatching(config)
 	if err != nil {
 		return fmt.Errorf("failed to start watching: %v", err)
 	}
 
-	// Keep the program running
-	// TODO: This will be replaced with proper signal handling in task 6.3
-	select {}
+	// Wait for graceful shutdown
+	manager.WaitForShutdown()
+	return nil
 }
 
 // validateWatchConfig validates the watch configuration with security-first approach

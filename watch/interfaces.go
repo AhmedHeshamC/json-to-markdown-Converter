@@ -11,6 +11,9 @@ type WatchManager interface {
 	AddPath(path string) error
 	RemovePath(path string) error
 	GetStatus() WatchStatus
+	SetupGracefulShutdown() *SignalHandler
+	WaitForShutdown()
+	GetShutdownStatistics() ShutdownStatistics
 }
 
 // EventProcessor handles file system events, debouncing, and filtering
