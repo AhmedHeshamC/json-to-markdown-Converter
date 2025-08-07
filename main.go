@@ -128,7 +128,8 @@ func contains(slice []string, item string) bool {
 func isWatchFlag(arg string) bool {
 	watchFlags := []string{
 		"--watch", "--watch-dir", "--recursive", "--output-dir",
-		"--pattern", "--quiet", "--debounce", "--help", "-h",
+		"--pattern", "--quiet", "--debounce", "--help", "-h", "--version", "-v",
+		"--help-watch", "--help-examples", "--help-troubleshooting",
 	}
 	for _, flag := range watchFlags {
 		if arg == flag {
@@ -153,6 +154,18 @@ func parseWatchFlags() (WatchFlags, error) {
 		switch arg {
 		case "--help", "-h":
 			printUsage()
+			os.Exit(0)
+		case "--version", "-v":
+			printVersion()
+			os.Exit(0)
+		case "--help-watch":
+			printWatchHelp()
+			os.Exit(0)
+		case "--help-examples":
+			printExamplesHelp()
+			os.Exit(0)
+		case "--help-troubleshooting":
+			printTroubleshootingHelp()
 			os.Exit(0)
 		case "--watch":
 			flags.Watch = true
@@ -252,29 +265,136 @@ func validateWatchFlags(flags WatchFlags) error {
 
 // Print usage information
 func printUsage() {
-	fmt.Fprintf(os.Stderr, "Usage: %s [OPTIONS] [input-file]\n", os.Args[0])
-	fmt.Fprintf(os.Stderr, "\nSingle Conversion Mode:\n")
-	fmt.Fprintf(os.Stderr, "  input-file          JSON file to convert (optional, reads from stdin if not provided)\n")
-	fmt.Fprintf(os.Stderr, "  -o, --output FILE   Output markdown to FILE instead of stdout\n")
-	fmt.Fprintf(os.Stderr, "\nWatch Mode Options:\n")
-	fmt.Fprintf(os.Stderr, "  --watch FILE...     Watch specified JSON files for changes\n")
-	fmt.Fprintf(os.Stderr, "  --watch-dir DIR     Watch all JSON files in directory\n")
-	fmt.Fprintf(os.Stderr, "  --recursive         Watch subdirectories recursively (use with --watch-dir)\n")
-	fmt.Fprintf(os.Stderr, "  --output-dir DIR    Output directory for converted files\n")
-	fmt.Fprintf(os.Stderr, "  --pattern PATTERN   Glob pattern for file filtering (e.g., '*.json')\n")
-	fmt.Fprintf(os.Stderr, "  --quiet             Suppress non-error output\n")
-	fmt.Fprintf(os.Stderr, "  --debounce DURATION Debounce delay before processing changes (default: 500ms)\n")
-	fmt.Fprintf(os.Stderr, "\nGeneral Options:\n")
-	fmt.Fprintf(os.Stderr, "  -h, --help          Show this help message\n")
-	fmt.Fprintf(os.Stderr, "\nSingle Conversion Examples:\n")
-	fmt.Fprintf(os.Stderr, "  %s data.json                    # Convert data.json and output to stdout\n", os.Args[0])
-	fmt.Fprintf(os.Stderr, "  %s data.json -o output.md       # Convert data.json and save to output.md\n", os.Args[0])
-	fmt.Fprintf(os.Stderr, "  echo '{\"key\":\"value\"}' | %s -o result.md  # Convert stdin and save to result.md\n", os.Args[0])
-	fmt.Fprintf(os.Stderr, "\nWatch Mode Examples:\n")
-	fmt.Fprintf(os.Stderr, "  %s --watch input.json           # Watch input.json for changes\n", os.Args[0])
-	fmt.Fprintf(os.Stderr, "  %s --watch-dir ./data           # Watch all JSON files in ./data directory\n", os.Args[0])
-	fmt.Fprintf(os.Stderr, "  %s --watch-dir ./src --recursive --pattern '*.json' --output-dir ./docs\n", os.Args[0])
-	fmt.Fprintf(os.Stderr, "  %s --watch input.json --quiet --debounce 1s\n", os.Args[0])
+	printHeader()
+	printBasicUsage()
+	printOptions()
+	printExamples()
+	printPerformanceTuning()
+	printErrorCodes()
+	printTroubleshooting()
+}
+
+// printHeader prints the application header and description
+func printHeader() {
+	fmt.Fprintf(os.Stderr, "JSON to Markdown Converter v1.0.0\n")
+	fmt.Fprintf(os.Stderr, "A tool for converting JSON data to well-formatted Markdown with real-time watch capabilities.\n\n")
+}
+
+// printBasicUsage prints the basic usage syntax
+func printBasicUsage() {
+	fmt.Fprintf(os.Stderr, "USAGE:\n")
+	fmt.Fprintf(os.Stderr, "  %s [OPTIONS] [input-file]\n\n", os.Args[0])
+}
+
+// printOptions prints all available command-line options
+func printOptions() {
+	fmt.Fprintf(os.Stderr, "OPTIONS:\n\n")
+	
+	fmt.Fprintf(os.Stderr, "Single Conversion Mode:\n")
+	fmt.Fprintf(os.Stderr, "  input-file              JSON file to convert (reads from stdin if not provided)\n")
+	fmt.Fprintf(os.Stderr, "  -o, --output FILE       Output markdown to FILE instead of stdout\n\n")
+	
+	fmt.Fprintf(os.Stderr, "Watch Mode:\n")
+	fmt.Fprintf(os.Stderr, "  --watch FILE...         Watch specified JSON files for changes\n")
+	fmt.Fprintf(os.Stderr, "  --watch-dir DIR         Watch all JSON files in directory\n")
+	fmt.Fprintf(os.Stderr, "  --recursive             Watch subdirectories recursively (use with --watch-dir)\n")
+	fmt.Fprintf(os.Stderr, "  --output-dir DIR        Output directory for converted files\n")
+	fmt.Fprintf(os.Stderr, "  --pattern PATTERN       Glob pattern for file filtering (e.g., '*.json')\n")
+	fmt.Fprintf(os.Stderr, "  --quiet                 Suppress non-error output\n")
+	fmt.Fprintf(os.Stderr, "  --debounce DURATION     Debounce delay before processing (default: 500ms)\n\n")
+	
+	fmt.Fprintf(os.Stderr, "General:\n")
+	fmt.Fprintf(os.Stderr, "  -h, --help              Show this help message\n")
+	fmt.Fprintf(os.Stderr, "  -v, --version           Show version information\n")
+	fmt.Fprintf(os.Stderr, "  --help-watch            Show detailed watch mode help\n")
+	fmt.Fprintf(os.Stderr, "  --help-examples         Show comprehensive examples\n")
+	fmt.Fprintf(os.Stderr, "  --help-troubleshooting  Show troubleshooting guide\n\n")
+}
+
+// printExamples prints comprehensive usage examples
+func printExamples() {
+	fmt.Fprintf(os.Stderr, "EXAMPLES:\n\n")
+	
+	fmt.Fprintf(os.Stderr, "Single Conversion:\n")
+	fmt.Fprintf(os.Stderr, "  %s data.json                           # Convert to stdout\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "  %s data.json -o output.md              # Convert to file\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "  echo '{\"key\":\"value\"}' | %s           # Convert from stdin\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "  curl -s api.com/data | %s -o result.md # Convert API response\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "\n")
+	
+	fmt.Fprintf(os.Stderr, "Watch Mode - Basic:\n")
+	fmt.Fprintf(os.Stderr, "  %s --watch config.json                 # Watch single file\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "  %s --watch file1.json file2.json      # Watch multiple files\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "  %s --watch-dir ./data                  # Watch directory\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "  %s --watch-dir ./src --recursive       # Watch recursively\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "\n")
+	
+	fmt.Fprintf(os.Stderr, "Watch Mode - Advanced:\n")
+	fmt.Fprintf(os.Stderr, "  # Development workflow\n")
+	fmt.Fprintf(os.Stderr, "  %s --watch-dir ./api --pattern '*.json' --output-dir ./docs\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "\n")
+	fmt.Fprintf(os.Stderr, "  # Fast response for active development\n")
+	fmt.Fprintf(os.Stderr, "  %s --watch-dir ./dev --debounce 200ms --quiet\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "\n")
+}
+
+// printPerformanceTuning prints performance tuning recommendations
+func printPerformanceTuning() {
+	fmt.Fprintf(os.Stderr, "PERFORMANCE TUNING:\n\n")
+	
+	fmt.Fprintf(os.Stderr, "Debounce Delay Guidelines:\n")
+	fmt.Fprintf(os.Stderr, "  Fast response (100-200ms)    - Development environments\n")
+	fmt.Fprintf(os.Stderr, "  Balanced (500ms, default)    - General use\n")
+	fmt.Fprintf(os.Stderr, "  Conservative (1-2s)          - High-frequency changes or limited resources\n\n")
+	
+	fmt.Fprintf(os.Stderr, "Resource Optimization:\n")
+	fmt.Fprintf(os.Stderr, "  --pattern '*.json'           - Limit file scope with patterns\n")
+	fmt.Fprintf(os.Stderr, "  --debounce 2s                - Reduce processing frequency\n")
+	fmt.Fprintf(os.Stderr, "  --quiet                      - Minimize output overhead\n")
+	fmt.Fprintf(os.Stderr, "  Avoid deep recursion         - Use specific directories when possible\n\n")
+}
+
+// printErrorCodes prints error codes and their meanings
+func printErrorCodes() {
+	fmt.Fprintf(os.Stderr, "ERROR CODES:\n\n")
+	
+	fmt.Fprintf(os.Stderr, "Exit Codes:\n")
+	fmt.Fprintf(os.Stderr, "  0    Success\n")
+	fmt.Fprintf(os.Stderr, "  1    General error (invalid arguments, file not found, etc.)\n\n")
+	
+	fmt.Fprintf(os.Stderr, "Error Categories:\n")
+	fmt.Fprintf(os.Stderr, "  [FileSystem:*]      File system operation errors\n")
+	fmt.Fprintf(os.Stderr, "  [Conversion:*]      JSON to Markdown conversion errors\n")
+	fmt.Fprintf(os.Stderr, "  [WatchSystem:*]     Watch system failures\n")
+	fmt.Fprintf(os.Stderr, "  [Configuration:*]   Invalid configuration parameters\n")
+	fmt.Fprintf(os.Stderr, "  [Permission:*]      Access permission errors\n")
+	fmt.Fprintf(os.Stderr, "  [Resource:*]        System resource exhaustion\n\n")
+}
+
+// printTroubleshooting prints common troubleshooting steps
+func printTroubleshooting() {
+	fmt.Fprintf(os.Stderr, "TROUBLESHOOTING:\n\n")
+	
+	fmt.Fprintf(os.Stderr, "Common Issues:\n")
+	fmt.Fprintf(os.Stderr, "  \"Permission denied\"          - Check file permissions: ls -la\n")
+	fmt.Fprintf(os.Stderr, "  \"Too many open files\"       - Increase limit: ulimit -n 4096\n")
+	fmt.Fprintf(os.Stderr, "  \"No space left\"             - Check disk space: df -h\n")
+	fmt.Fprintf(os.Stderr, "  \"Invalid JSON\"              - Validate JSON: cat file.json | python -m json.tool\n")
+	fmt.Fprintf(os.Stderr, "  \"Failed to start watching\"  - Verify paths exist and are readable\n\n")
+	
+	fmt.Fprintf(os.Stderr, "For detailed help:\n")
+	fmt.Fprintf(os.Stderr, "  %s --help-watch            - Watch mode detailed help\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "  %s --help-examples         - Comprehensive examples\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "  %s --help-troubleshooting  - Detailed troubleshooting guide\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "\nFor more help, see the README.md file or visit the project repository.\n")
+}
+
+// printVersion prints version information
+func printVersion() {
+	fmt.Printf("JSON to Markdown Converter v1.0.0\n")
+	fmt.Printf("Built with Go %s\n", "1.24.4")
+	fmt.Printf("Features: Single conversion, Watch mode, Recursive monitoring, Pattern filtering\n")
+	fmt.Printf("Repository: https://github.com/your-org/json-to-markdown-converter\n")
 }
 
 // createWatchConfig creates a WatchConfig from parsed command line flags
@@ -415,4 +535,215 @@ func validateWatchConfig(config watch.WatchConfig) error {
 	}
 
 	return nil
+}
+
+// printWatchHelp prints detailed help for watch mode
+func printWatchHelp() {
+	fmt.Fprintf(os.Stderr, "WATCH MODE DETAILED HELP\n")
+	fmt.Fprintf(os.Stderr, "========================\n\n")
+	
+	fmt.Fprintf(os.Stderr, "Watch mode automatically monitors JSON files for changes and converts them to Markdown.\n")
+	fmt.Fprintf(os.Stderr, "It supports both individual file watching and directory monitoring with various options.\n\n")
+	
+	fmt.Fprintf(os.Stderr, "WATCH MODE OPTIONS:\n\n")
+	fmt.Fprintf(os.Stderr, "--watch FILE...         Watch specific JSON files\n")
+	fmt.Fprintf(os.Stderr, "                        Example: --watch config.json data.json\n")
+	fmt.Fprintf(os.Stderr, "                        • Monitors specified files for changes\n")
+	fmt.Fprintf(os.Stderr, "                        • Supports multiple files\n")
+	fmt.Fprintf(os.Stderr, "                        • Files must exist at startup\n\n")
+	
+	fmt.Fprintf(os.Stderr, "--watch-dir DIR         Watch all JSON files in directory\n")
+	fmt.Fprintf(os.Stderr, "                        Example: --watch-dir ./data\n")
+	fmt.Fprintf(os.Stderr, "                        • Monitors all JSON files in directory\n")
+	fmt.Fprintf(os.Stderr, "                        • Automatically detects new files\n")
+	fmt.Fprintf(os.Stderr, "                        • Directory must exist at startup\n\n")
+	
+	fmt.Fprintf(os.Stderr, "--recursive             Enable recursive directory watching\n")
+	fmt.Fprintf(os.Stderr, "                        Example: --watch-dir ./src --recursive\n")
+	fmt.Fprintf(os.Stderr, "                        • Monitors subdirectories\n")
+	fmt.Fprintf(os.Stderr, "                        • Detects new subdirectories\n")
+	fmt.Fprintf(os.Stderr, "                        • Use with caution on large directory trees\n\n")
+	
+	fmt.Fprintf(os.Stderr, "--output-dir DIR        Specify output directory\n")
+	fmt.Fprintf(os.Stderr, "                        Example: --output-dir ./docs\n")
+	fmt.Fprintf(os.Stderr, "                        • All converted files go to this directory\n")
+	fmt.Fprintf(os.Stderr, "                        • Preserves relative path structure\n")
+	fmt.Fprintf(os.Stderr, "                        • Creates directory if it doesn't exist\n\n")
+	
+	fmt.Fprintf(os.Stderr, "--pattern PATTERN       Filter files using glob patterns\n")
+	fmt.Fprintf(os.Stderr, "                        Example: --pattern 'config*.json'\n")
+	fmt.Fprintf(os.Stderr, "                        • Supports standard glob patterns\n")
+	fmt.Fprintf(os.Stderr, "                        • Use quotes to prevent shell expansion\n")
+	fmt.Fprintf(os.Stderr, "                        • Improves performance on large directories\n\n")
+	
+	fmt.Fprintf(os.Stderr, "--debounce DURATION     Set debounce delay\n")
+	fmt.Fprintf(os.Stderr, "                        Example: --debounce 1s\n")
+	fmt.Fprintf(os.Stderr, "                        • Prevents excessive processing\n")
+	fmt.Fprintf(os.Stderr, "                        • Supports: ms, s, m, h units\n")
+	fmt.Fprintf(os.Stderr, "                        • Default: 500ms\n\n")
+	
+	fmt.Fprintf(os.Stderr, "--quiet                 Suppress non-error output\n")
+	fmt.Fprintf(os.Stderr, "                        Example: --quiet\n")
+	fmt.Fprintf(os.Stderr, "                        • Reduces output noise\n")
+	fmt.Fprintf(os.Stderr, "                        • Still shows errors\n")
+	fmt.Fprintf(os.Stderr, "                        • Useful for background processing\n\n")
+	
+	fmt.Fprintf(os.Stderr, "WATCH MODE BEHAVIOR:\n\n")
+	fmt.Fprintf(os.Stderr, "File Detection:\n")
+	fmt.Fprintf(os.Stderr, "• Monitors Write, Create, Remove, and Rename events\n")
+	fmt.Fprintf(os.Stderr, "• Automatically ignores temporary files (*.tmp, *.swp, etc.)\n")
+	fmt.Fprintf(os.Stderr, "• Handles rapid successive changes with debouncing\n\n")
+	
+	fmt.Fprintf(os.Stderr, "Output Management:\n")
+	fmt.Fprintf(os.Stderr, "• Generates .md files with same base name as .json files\n")
+	fmt.Fprintf(os.Stderr, "• Preserves directory structure in output\n")
+	fmt.Fprintf(os.Stderr, "• Overwrites existing output files\n\n")
+	
+	fmt.Fprintf(os.Stderr, "Error Handling:\n")
+	fmt.Fprintf(os.Stderr, "• Continues watching after conversion errors\n")
+	fmt.Fprintf(os.Stderr, "• Provides detailed error messages with suggestions\n")
+	fmt.Fprintf(os.Stderr, "• Categorizes errors by type and severity\n\n")
+	
+	fmt.Fprintf(os.Stderr, "Shutdown:\n")
+	fmt.Fprintf(os.Stderr, "• Press Ctrl+C for graceful shutdown\n")
+	fmt.Fprintf(os.Stderr, "• Completes in-progress conversions\n")
+	fmt.Fprintf(os.Stderr, "• Displays summary statistics\n\n")
+}
+
+// printExamplesHelp prints comprehensive examples
+func printExamplesHelp() {
+	fmt.Fprintf(os.Stderr, "COMPREHENSIVE EXAMPLES\n")
+	fmt.Fprintf(os.Stderr, "======================\n\n")
+	
+	fmt.Fprintf(os.Stderr, "SINGLE CONVERSION EXAMPLES:\n\n")
+	fmt.Fprintf(os.Stderr, "Basic file conversion:\n")
+	fmt.Fprintf(os.Stderr, "  %s data.json                    # Output to stdout\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "  %s data.json -o output.md       # Save to file\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "\n")
+	
+	fmt.Fprintf(os.Stderr, "Stdin processing:\n")
+	fmt.Fprintf(os.Stderr, "  echo '{\"name\":\"John\"}' | %s                    # Process JSON string\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "  cat config.json | %s -o config.md              # Process file via stdin\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "  curl -s api.com/data.json | %s -o api-docs.md  # Process API response\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "\n")
+	
+	fmt.Fprintf(os.Stderr, "Batch processing:\n")
+	fmt.Fprintf(os.Stderr, "  for f in *.json; do %s \"$f\" -o \"${f%%.json}.md\"; done\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "  find . -name '*.json' -exec %s {} -o {}.md \\;\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "\n")
+	
+	fmt.Fprintf(os.Stderr, "WATCH MODE EXAMPLES:\n\n")
+	fmt.Fprintf(os.Stderr, "Basic watching:\n")
+	fmt.Fprintf(os.Stderr, "  %s --watch config.json                          # Watch single file\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "  %s --watch file1.json file2.json               # Watch multiple files\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "  %s --watch-dir ./data                           # Watch directory\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "  %s --watch-dir ./src --recursive                # Watch recursively\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "\n")
+	
+	fmt.Fprintf(os.Stderr, "Development workflows:\n")
+	fmt.Fprintf(os.Stderr, "  # API documentation generation\n")
+	fmt.Fprintf(os.Stderr, "  %s --watch-dir ./api-specs --pattern '*.json' --output-dir ./docs\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "\n")
+	fmt.Fprintf(os.Stderr, "  # Configuration documentation\n")
+	fmt.Fprintf(os.Stderr, "  %s --watch-dir ./config --pattern 'config*.json' --output-dir ./config-docs\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "\n")
+	fmt.Fprintf(os.Stderr, "  # Fast development feedback\n")
+	fmt.Fprintf(os.Stderr, "  %s --watch-dir ./dev --debounce 200ms --quiet\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "\n")
+	
+	fmt.Fprintf(os.Stderr, "Production workflows:\n")
+	fmt.Fprintf(os.Stderr, "  # Stable processing with logging\n")
+	fmt.Fprintf(os.Stderr, "  %s --watch-dir ./production --debounce 2s --output-dir ./prod-docs\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "\n")
+	fmt.Fprintf(os.Stderr, "  # Background processing\n")
+	fmt.Fprintf(os.Stderr, "  nohup %s --watch-dir ./data --quiet --output-dir ./output > watch.log 2>&1 &\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "\n")
+	
+	fmt.Fprintf(os.Stderr, "Large project management:\n")
+	fmt.Fprintf(os.Stderr, "  # Monitor specific file types\n")
+	fmt.Fprintf(os.Stderr, "  %s --watch-dir ./large-project --pattern 'schema*.json' --recursive\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "\n")
+	fmt.Fprintf(os.Stderr, "  # Process with resource limits\n")
+	fmt.Fprintf(os.Stderr, "  %s --watch-dir ./project --debounce 3s --quiet --pattern '*.json'\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "\n")
+	
+	fmt.Fprintf(os.Stderr, "CI/CD integration:\n")
+	fmt.Fprintf(os.Stderr, "  # Docker container\n")
+	fmt.Fprintf(os.Stderr, "  docker run -v $(pwd):/data myapp %s --watch-dir /data --output-dir /data/docs\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "\n")
+	fmt.Fprintf(os.Stderr, "  # GitHub Actions\n")
+	fmt.Fprintf(os.Stderr, "  %s --watch-dir ./schemas --pattern '*.json' --output-dir ./generated-docs\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "\n")
+}
+
+// printTroubleshootingHelp prints detailed troubleshooting guide
+func printTroubleshootingHelp() {
+	fmt.Fprintf(os.Stderr, "TROUBLESHOOTING GUIDE\n")
+	fmt.Fprintf(os.Stderr, "=====================\n\n")
+	
+	fmt.Fprintf(os.Stderr, "COMMON ERROR SCENARIOS:\n\n")
+	
+	fmt.Fprintf(os.Stderr, "1. Permission Denied Errors:\n")
+	fmt.Fprintf(os.Stderr, "   Error: [Permission:High] Operation: watch | File: /path/to/file | Permission denied\n")
+	fmt.Fprintf(os.Stderr, "   \n")
+	fmt.Fprintf(os.Stderr, "   Diagnosis:\n")
+	fmt.Fprintf(os.Stderr, "   • Check file permissions: ls -la /path/to/file\n")
+	fmt.Fprintf(os.Stderr, "   • Check directory permissions: ls -la /path/to/\n")
+	fmt.Fprintf(os.Stderr, "   • Verify user ownership: whoami\n")
+	fmt.Fprintf(os.Stderr, "   \n")
+	fmt.Fprintf(os.Stderr, "   Solutions:\n")
+	fmt.Fprintf(os.Stderr, "   • Fix permissions: chmod 644 /path/to/file\n")
+	fmt.Fprintf(os.Stderr, "   • Fix directory permissions: chmod 755 /path/to/directory\n")
+	fmt.Fprintf(os.Stderr, "   • Change ownership: sudo chown $USER /path/to/file\n")
+	fmt.Fprintf(os.Stderr, "   • Run with appropriate user privileges\n\n")
+	
+	fmt.Fprintf(os.Stderr, "2. Too Many Open Files:\n")
+	fmt.Fprintf(os.Stderr, "   Error: [Resource:Critical] Operation: watch | Too many open files\n")
+	fmt.Fprintf(os.Stderr, "   \n")
+	fmt.Fprintf(os.Stderr, "   Diagnosis:\n")
+	fmt.Fprintf(os.Stderr, "   • Check current limit: ulimit -n\n")
+	fmt.Fprintf(os.Stderr, "   • Check open files: lsof | grep json2md | wc -l\n")
+	fmt.Fprintf(os.Stderr, "   • Monitor file descriptors: ls /proc/$(pgrep json2md)/fd | wc -l\n")
+	fmt.Fprintf(os.Stderr, "   \n")
+	fmt.Fprintf(os.Stderr, "   Solutions:\n")
+	fmt.Fprintf(os.Stderr, "   • Increase limit temporarily: ulimit -n 4096\n")
+	fmt.Fprintf(os.Stderr, "   • Increase limit permanently: edit /etc/security/limits.conf\n")
+	fmt.Fprintf(os.Stderr, "   • Reduce watched files using --pattern\n")
+	fmt.Fprintf(os.Stderr, "   • Avoid deep recursive watching\n\n")
+	
+	fmt.Fprintf(os.Stderr, "3. Invalid JSON Errors:\n")
+	fmt.Fprintf(os.Stderr, "   Error: [Conversion:Medium] Operation: convert | File: data.json | Invalid JSON syntax\n")
+	fmt.Fprintf(os.Stderr, "   \n")
+	fmt.Fprintf(os.Stderr, "   Diagnosis:\n")
+	fmt.Fprintf(os.Stderr, "   • Validate JSON: cat data.json | python -m json.tool\n")
+	fmt.Fprintf(os.Stderr, "   • Check for common issues: trailing commas, unquoted keys\n")
+	fmt.Fprintf(os.Stderr, "   • Verify file encoding: file data.json\n")
+	fmt.Fprintf(os.Stderr, "   \n")
+	fmt.Fprintf(os.Stderr, "   Solutions:\n")
+	fmt.Fprintf(os.Stderr, "   • Fix JSON syntax errors\n")
+	fmt.Fprintf(os.Stderr, "   • Use JSON linter or formatter\n")
+	fmt.Fprintf(os.Stderr, "   • Check file for corruption\n")
+	fmt.Fprintf(os.Stderr, "   • Verify file is complete (not partially written)\n\n")
+	
+	fmt.Fprintf(os.Stderr, "DIAGNOSTIC WORKFLOW:\n\n")
+	fmt.Fprintf(os.Stderr, "Step 1: Basic Validation\n")
+	fmt.Fprintf(os.Stderr, "• Test single file conversion: %s test.json\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "• Verify JSON validity: cat test.json | python -m json.tool\n")
+	fmt.Fprintf(os.Stderr, "• Check file permissions: ls -la test.json\n\n")
+	
+	fmt.Fprintf(os.Stderr, "Step 2: Watch Mode Testing\n")
+	fmt.Fprintf(os.Stderr, "• Start with single file: %s --watch test.json\n", os.Args[0])
+	fmt.Fprintf(os.Stderr, "• Remove --quiet flag for verbose output\n")
+	fmt.Fprintf(os.Stderr, "• Test file modification: echo '{\"test\": true}' > test.json\n\n")
+	
+	fmt.Fprintf(os.Stderr, "Step 3: System Resource Check\n")
+	fmt.Fprintf(os.Stderr, "• Check limits: ulimit -a\n")
+	fmt.Fprintf(os.Stderr, "• Check disk space: df -h\n")
+	fmt.Fprintf(os.Stderr, "• Check memory: free -h\n")
+	fmt.Fprintf(os.Stderr, "• Check load: uptime\n\n")
+	
+	fmt.Fprintf(os.Stderr, "For additional help:\n")
+	fmt.Fprintf(os.Stderr, "• Check the README.md file for detailed documentation\n")
+	fmt.Fprintf(os.Stderr, "• Visit the project repository for latest updates\n")
+	fmt.Fprintf(os.Stderr, "• Report issues with detailed error messages and system information\n")
 }
