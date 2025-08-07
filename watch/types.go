@@ -20,12 +20,13 @@ type WatchConfig struct {
 
 // WatchStatus represents the current state of the watch system
 type WatchStatus struct {
-	IsRunning      bool
-	WatchedPaths   []string
-	ProcessedFiles int
-	ErrorCount     int
-	StartTime      time.Time
-	LastActivity   time.Time
+	IsRunning       bool
+	WatchedPaths    []string
+	ProcessedFiles  int
+	ErrorCount      int
+	StartTime       time.Time
+	LastActivity    time.Time
+	InProgressTasks int
 }
 
 // FileEvent represents a file system event
