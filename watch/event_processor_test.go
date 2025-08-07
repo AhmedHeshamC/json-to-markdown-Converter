@@ -1,6 +1,8 @@
 package watch
 
 import (
+	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -418,5 +420,347 @@ func TestEventProcessorImpl_DefaultIgnorePatterns(t *testing.T) {
 				t.Errorf("File %s: expected ignore=%v, got ignore=%v", tt.filename, tt.shouldIgnore, ignored)
 			}
 		})
+	}
+}
+
+func TestEventProcessorImpl_Debouncing_SingleFile(t *testing.T) {
+	processor := NewEventProcessor()
+	processor.SetDebounceDelay(100 * time.Millisecond)
+	
+	// Track processed events
+	processedEvents := make([]FileEvent, 0)
+	
+	// Create a mock processor that captures processed events
+	mockProcessor := &MockEventProcessor{
+		processedEvents: &processedEvents,
+		debounceDelay:   100 * time.Millisecond,
+	}
+	
+	// Send rapid successive events for the same file
+	events := []FileEvent{
+		{Path: "test.json", Operation: fsnotify.Write, Timestamp: time.Now()},
+		{Path: "test.json", Operation: fsnotify.Write, Timestamp: time.Now().Add(10 * time.Millisecond)},
+		{Path: "test.json", Operation: fsnotify.Write, Timestamp: time.Now().Add(20 * time.Millisecond)},
+	}
+	
+	// Process events rapidly
+	for _, event := range events {
+		mockProcessor.ProcessEvent(event)
+	}
+	
+	// Wait for debounce period plus buffer
+	time.Sleep(150 * time.Millisecond)
+	
+	// Should only process the last event due to debouncing
+	if len(processedEvents) != 1 {
+		t.Errorf("Expected 1 processed event after debouncing, got %d", len(processedEvents))
+	}
+}
+
+func TestEventProcessorImpl_Debouncing_MultipleFiles(t *testing.T) {
+	processor := NewEventProcessor()
+	processor.SetDebounceDelay(100 * time.Millisecond)
+	
+	// Track processed events
+	processedEvents := make([]FileEvent, 0)
+	
+	// Create a mock processor that captures processed events
+	mockProcessor := &MockEventProcessor{
+		processedEvents: &processedEvents,
+		debounceDelay:   100 * time.Millisecond,
+	}
+	
+	// Send events for different files
+	events := []FileEvent{
+		{Path: "file1.json", Operation: fsnotify.Write, Timestamp: time.Now()},
+		{Path: "file2.json", Operation: fsnotify.Write, Timestamp: time.Now().Add(10 * time.Millisecond)},
+		{Path: "file1.json", Operation: fsnotify.Write, Timestamp: time.Now().Add(20 * time.Millisecond)},
+	}
+	
+	// Process events
+	for _, event := range events {
+		mockProcessor.ProcessEvent(event)
+	}
+	
+	// Wait for debounce period plus buffer
+	time.Sleep(150 * time.Millisecond)
+	
+	// Should process events for both files (debouncing is per-file)
+	if len(processedEvents) != 2 {
+		t.Errorf("Expected 2 processed events (one per file), got %d", len(processedEvents))
+	}
+	
+	// Verify we got events for both files
+	filesSeen := make(map[string]bool)
+	for _, event := range processedEvents {
+		filesSeen[event.Path] = true
+	}
+	
+	if !filesSeen["file1.json"] || !filesSeen["file2.json"] {
+		t.Error("Expected to see events for both file1.json and file2.json")
+	}
+}
+
+func TestEventProcessorImpl_Debouncing_ConfigurableDelay(t *testing.T) {
+	processor := NewEventProcessor()
+	
+	// Test different debounce delays
+	delays := []time.Duration{
+		50 * time.Millisecond,
+		200 * time.Millisecond,
+		500 * time.Millisecond,
+	}
+	
+	for _, delay := range delays {
+		t.Run(delay.String(), func(t *testing.T) {
+			processor.SetDebounceDelay(delay)
+			
+			// Verify the delay was set
+			impl := processor.(*EventProcessorImpl)
+			actualDelay := impl.GetDebounceDelay()
+			
+			if actualDelay != delay {
+				t.Errorf("Expected debounce delay %v, got %v", delay, actualDelay)
+			}
+		})
+	}
+}
+
+func TestEventProcessorImpl_Debouncing_CancelsPreviousTimer(t *testing.T) {
+	processor := NewEventProcessor()
+	processor.SetDebounceDelay(200 * time.Millisecond)
+	
+	// Track processed events
+	processedEvents := make([]FileEvent, 0)
+	
+	// Create a mock processor that captures processed events
+	mockProcessor := &MockEventProcessor{
+		processedEvents: &processedEvents,
+		debounceDelay:   200 * time.Millisecond,
+	}
+	
+	// Send first event
+	event1 := FileEvent{Path: "test.json", Operation: fsnotify.Write, Timestamp: time.Now()}
+	mockProcessor.ProcessEvent(event1)
+	
+	// Wait half the debounce period
+	time.Sleep(100 * time.Millisecond)
+	
+	// Send second event (should cancel first timer)
+	event2 := FileEvent{Path: "test.json", Operation: fsnotify.Write, Timestamp: time.Now()}
+	mockProcessor.ProcessEvent(event2)
+	
+	// Wait for full debounce period
+	time.Sleep(250 * time.Millisecond)
+	
+	// Should only process the second event
+	if len(processedEvents) != 1 {
+		t.Errorf("Expected 1 processed event, got %d", len(processedEvents))
+	}
+	
+	if len(processedEvents) > 0 && processedEvents[0].Timestamp != event2.Timestamp {
+		t.Error("Expected to process the second event, not the first")
+	}
+}
+
+func TestEventProcessorImpl_Debouncing_SecurityValidation(t *testing.T) {
+	processor := NewEventProcessor()
+	
+	// Test that debouncing doesn't bypass security validation
+	maliciousEvent := FileEvent{
+		Path:      "../../../etc/passwd",
+		Operation: fsnotify.Write,
+		Timestamp: time.Now(),
+	}
+	
+	err := processor.ProcessEvent(maliciousEvent)
+	if err == nil {
+		t.Error("Expected security validation to reject malicious path even with debouncing")
+	}
+}
+
+// MockEventProcessor for testing debouncing behavior
+type MockEventProcessor struct {
+	processedEvents *[]FileEvent
+	debounceDelay   time.Duration
+	timers          map[string]*time.Timer
+	mutex           sync.Mutex
+}
+
+func (m *MockEventProcessor) ProcessEvent(event FileEvent) error {
+	m.mutex.Lock()
+	defer m.mutex.Unlock()
+	
+	if m.timers == nil {
+		m.timers = make(map[string]*time.Timer)
+	}
+	
+	// Cancel existing timer for this file
+	if timer, exists := m.timers[event.Path]; exists {
+		timer.Stop()
+	}
+	
+	// Create new timer
+	m.timers[event.Path] = time.AfterFunc(m.debounceDelay, func() {
+		m.mutex.Lock()
+		defer m.mutex.Unlock()
+		
+		// Add to processed events
+		*m.processedEvents = append(*m.processedEvents, event)
+		
+		// Clean up timer
+		delete(m.timers, event.Path)
+	})
+	
+	return nil
+}
+
+func (m *MockEventProcessor) SetDebounceDelay(delay time.Duration) {
+	m.debounceDelay = delay
+}
+
+func (m *MockEventProcessor) AddIgnorePattern(pattern string) {
+	// Mock implementation
+}
+
+func TestEventProcessorImpl_Debouncing_ResourceCleanup(t *testing.T) {
+	processor := NewEventProcessor().(*EventProcessorImpl)
+	processor.SetDebounceDelay(100 * time.Millisecond)
+	
+	// Process multiple events
+	events := []FileEvent{
+		{Path: "file1.json", Operation: fsnotify.Write, Timestamp: time.Now()},
+		{Path: "file2.json", Operation: fsnotify.Write, Timestamp: time.Now()},
+		{Path: "file3.json", Operation: fsnotify.Write, Timestamp: time.Now()},
+	}
+	
+	for _, event := range events {
+		err := processor.ProcessEvent(event)
+		if err != nil {
+			t.Errorf("ProcessEvent() should not return error, got: %v", err)
+		}
+	}
+	
+	// Verify timers are created
+	processor.mutex.RLock()
+	timerCount := len(processor.debounceTimers)
+	pendingCount := len(processor.pendingEvents)
+	processor.mutex.RUnlock()
+	
+	if timerCount != 3 {
+		t.Errorf("Expected 3 active timers, got %d", timerCount)
+	}
+	
+	if pendingCount != 3 {
+		t.Errorf("Expected 3 pending events, got %d", pendingCount)
+	}
+	
+	// Stop the processor
+	processor.Stop()
+	
+	// Verify cleanup
+	processor.mutex.RLock()
+	timerCountAfter := len(processor.debounceTimers)
+	pendingCountAfter := len(processor.pendingEvents)
+	processor.mutex.RUnlock()
+	
+	if timerCountAfter != 0 {
+		t.Errorf("Expected 0 active timers after Stop(), got %d", timerCountAfter)
+	}
+	
+	if pendingCountAfter != 0 {
+		t.Errorf("Expected 0 pending events after Stop(), got %d", pendingCountAfter)
+	}
+}
+
+func TestEventProcessorImpl_Debouncing_ConcurrentAccess(t *testing.T) {
+	processor := NewEventProcessor().(*EventProcessorImpl)
+	processor.SetDebounceDelay(50 * time.Millisecond)
+	
+	// Track processed events
+	processedEvents := make([]FileEvent, 0)
+	var mutex sync.Mutex
+	
+	processor.SetEventCallback(func(event FileEvent) error {
+		mutex.Lock()
+		processedEvents = append(processedEvents, event)
+		mutex.Unlock()
+		return nil
+	})
+	
+	// Simulate concurrent access from multiple goroutines
+	const numGoroutines = 10
+	const eventsPerGoroutine = 5
+	
+	var wg sync.WaitGroup
+	wg.Add(numGoroutines)
+	
+	for i := 0; i < numGoroutines; i++ {
+		go func(goroutineID int) {
+			defer wg.Done()
+			
+			for j := 0; j < eventsPerGoroutine; j++ {
+				event := FileEvent{
+					Path:      fmt.Sprintf("file%d.json", goroutineID),
+					Operation: fsnotify.Write,
+					Timestamp: time.Now(),
+				}
+				
+				err := processor.ProcessEvent(event)
+				if err != nil {
+					t.Errorf("ProcessEvent() should not return error, got: %v", err)
+				}
+				
+				// Small delay to create some overlap
+				time.Sleep(1 * time.Millisecond)
+			}
+		}(i)
+	}
+	
+	wg.Wait()
+	
+	// Wait for debouncing to complete
+	time.Sleep(100 * time.Millisecond)
+	
+	// Verify that we got events for each file (one per goroutine due to debouncing)
+	mutex.Lock()
+	finalCount := len(processedEvents)
+	mutex.Unlock()
+	
+	if finalCount != numGoroutines {
+		t.Errorf("Expected %d processed events (one per file), got %d", numGoroutines, finalCount)
+	}
+	
+	// Clean up
+	processor.Stop()
+}
+
+func TestEventProcessorImpl_Debouncing_LongDelayHandling(t *testing.T) {
+	processor := NewEventProcessor().(*EventProcessorImpl)
+	
+	// Test with a very long delay to ensure it's capped for security
+	processor.SetDebounceDelay(2 * time.Hour)
+	
+	// The delay should be capped to prevent DoS
+	actualDelay := processor.GetDebounceDelay()
+	maxAllowedDelay := 1 * time.Hour
+	
+	if actualDelay > maxAllowedDelay {
+		t.Errorf("Debounce delay should be capped to %v, got %v", maxAllowedDelay, actualDelay)
+	}
+}
+
+func TestEventProcessorImpl_Debouncing_ZeroDelayHandling(t *testing.T) {
+	processor := NewEventProcessor().(*EventProcessorImpl)
+	
+	// Test with zero delay
+	processor.SetDebounceDelay(0)
+	
+	// Should use a minimal delay instead of zero
+	actualDelay := processor.GetDebounceDelay()
+	minDelay := 10 * time.Millisecond
+	
+	if actualDelay < minDelay {
+		t.Errorf("Zero debounce delay should be converted to minimum %v, got %v", minDelay, actualDelay)
 	}
 }

@@ -18,11 +18,23 @@ type EventProcessor interface {
 	ProcessEvent(event FileEvent) error
 	SetDebounceDelay(delay time.Duration)
 	AddIgnorePattern(pattern string)
+	GetIgnorePatterns() []string
+	ClearIgnorePatterns()
+	SetEventCallback(callback func(FileEvent) error)
+	Stop()
+	
+	// Pattern filtering methods
+	SetPatterns(patterns []string) error
+	GetPatterns() []string
+	AddPattern(pattern string) error
+	RemovePattern(pattern string)
+	ClearPatterns()
 }
 
 // FileWatcher provides low-level file system monitoring
 type FileWatcher interface {
 	Watch(path string) error
+	WatchRecursive(path string) error
 	Unwatch(path string) error
 	Events() <-chan FileEvent
 	Errors() <-chan error
