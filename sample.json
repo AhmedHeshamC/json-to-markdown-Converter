@@ -1,0 +1,18 @@
+{
+  "title": "Sample Document",
+  "author": "Jane Doe",
+  "sections": [
+    {
+      "heading": "Introduction",
+      "content": "This is the introduction section."
+    },
+    {
+      "heading": "Details",
+      "content": "This section contains more details."
+    },
+    {
+      "heading": "ConclusionX",
+      "content": "This is the conclusion Zection, added during watch mode."
+    }
+  ]
+}
