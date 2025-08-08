@@ -2,6 +2,14 @@
 
 A simple and efficient command-line tool written in Go that converts JSON data into well-formatted Markdown documents with support for both single conversion and real-time watch mode.
 
+## For Users
+This is the **release branch** with all features included. Just clone and go!
+
+## For Developers
+- `main` - Core project development (basic JSON to Markdown conversion)
+- `watch-mode` - Watch functionality development
+- `release/v1.x` - Full-featured releases (this branch) - combines main + watch-mode
+
 ## Features
 
 - **Flexible Input**: Read JSON from files or stdin
